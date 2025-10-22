@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Velha</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Font Awesome (para ícones) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <!-- AOS (Animate On Scroll) CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css">
+
+    <!-- Fonte personalizada: Dancing Script -->
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Estilo básico */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #212529;
+            color: #fff;
+            padding-top: 50px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+        }
+
+        /* Estilo do título */
+        h2 {
+            font-family: 'Dancing Script', cursive;
+            color: #32CD32; /* Verde Limão */
+            font-size: 50px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        /* Tabuleiro Jogo da Velha */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #333;
+            border: 5px solid #007bff;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        td {
+            width: 33%;
+            height: 100px;
+            text-align: center;
+            font-size: 40px;
+            cursor: pointer;
+            border: 2px solid #007bff;
+            transition: all 0.3s ease;
+        }
+
+        td:hover {
+            background-color: #444;
+            transform: scale(1.1);
+        }
+
+        .btn-restart {
+            margin-top: 20px;
+            font-size: 18px;
+        }
+
+        #scoreboard {
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+
+        #message {
+            font-size: 20px;
+            margin-top: 10px;
+        }
+
+        /* Animação de clique */
+        .animate-click {
+            animation: clickEffect 0.3s ease-out;
+        }
+
+        @keyframes clickEffect {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.6;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Canvas */
+        canvas {
+            display: block;
+            margin: 20px auto;
+            border: 2px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" data-aos="fade-up">
+        <h2 class="text-center">Jogo da Idosa Xaolina</h2>
+
+        <!-- Tela de Login -->
+        <div id="login" data-aos="fade-right" data-aos-duration="1000">
+            <p>Digite o apelido dos jogadores:</p>
+            <input type="text" id="player1" class="form-control mb-2" placeholder="Apelido do Jogador 1 (X)" required>
+            <input type="text" id="player2" class="form-control mb-3" placeholder="Apelido do Jogador 2 (O)" required>
+            <button class="btn btn-primary w-100" onclick="startGame()">Começar Jogo</button>
+        </div>
+
+        <!-- Tela do Jogo -->
+        <div id="game" style="display:none;" data-aos="fade-left" data-aos-duration="1000">
+            <p id="scoreboard"></p>
+            <p id="message">Vez do Jogador 1 (X)</p>
+            <table>
+                <tr>
+                    <td id="cell0" onclick="makeMove(0)"></td>
+                    <td id="cell1" onclick="makeMove(1)"></td>
+                    <td id="cell2" onclick="makeMove(2)"></td>
+                </tr>
+                <tr>
+                    <td id="cell3" onclick="makeMove(3)"></td>
+                    <td id="cell4" onclick="makeMove(4)"></td>
+                    <td id="cell5" onclick="makeMove(5)"></td>
+                </tr>
+                <tr>
+                    <td id="cell6" onclick="makeMove(6)"></td>
+                    <td id="cell7" onclick="makeMove(7)"></td>
+                    <td id="cell8" onclick="makeMove(8)"></td>
+                </tr>
+            </table>
+
+            <button class="btn btn-secondary btn-restart" onclick="restartGame()">
+                <i class="fas fa-redo"></i> Reiniciar Jogo
+            </button>
+        </div>
+
+        <!-- Canvas Animation -->
+        <canvas id="animationCanvas" width="200" height="200"></canvas>
+    </div>
+
+    <!-- Bootstrap JS and dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.min.js"></script>
+
+    <!-- AOS JS -->
+    <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+
+    <script>
+        let currentPlayer = "X"; // Jogador 1 começa
+        let gameBoard = ["", "", "", "", "", "", "", "", ""];
+        let gameOver = false;
+        let player1Name = "";
+        let player2Name = "";
+        let player1Score = 0;
+        let player2Score = 0;
+
+        // Inicia o AOS (Animação)
+        AOS.init();
+
+        // Função para iniciar o jogo
+        function startGame() {
+            // Obtém os apelidos dos jogadores
+            player1Name = document.getElementById("player1").value.trim();
+            player2Name = document.getElementById("player2").value.trim();
+
+            if (!player1Name || !player2Name) {
+                alert("Por favor, insira os apelidos dos dois jogadores.");
+                return;
+            }
+
+            // Esconde a tela de login e mostra a tela do jogo
+            document.getElementById("login").style.display = "none";
+            document.getElementById("game").style.display = "block";
+
+            // Exibe o placar
+            document.getElementById("scoreboard").innerText = `${player1Name} (X) vs ${player2Name} (O)`;
+            document.getElementById("message").innerText = `Vez do Jogador 1 (${player1Name})`;
+        }
+
+        // Função para realizar uma jogada
+        function makeMove(cellIndex) {
+            if (gameBoard[cellIndex] !== "" || gameOver) {
+                return;
+            }
+
+            // Adiciona a animação de clique
+            const cell = document.getElementById("cell" + cellIndex);
+            cell.classList.add('animate-click');
+
+            setTimeout(() => {
+                cell.classList.remove('animate-click');
+            }, 300);
+
+            gameBoard[cellIndex] = currentPlayer;
+            document.getElementById("cell" + cellIndex).innerText = currentPlayer;
+
+            if (checkWinner()) {
+                if (currentPlayer === "X") {
+                    player1Score++;
+                    document.getElementById("message").innerText = `${player1Name} venceu!`;
+                } else {
+                    player2Score++;
+                    document.getElementById("message").innerText = `${player2Name} venceu!`;
+                }
+                gameOver = true;
+                updateScoreboard();
+            } else if (gameBoard.every(cell => cell !== "")) {
+                document.getElementById("message").innerText = "DEU VELHA!";
+                gameOver = true;
+            } else {
+                currentPlayer = (currentPlayer === "X") ? "O" : "X";
+                document.getElementById("message").innerText = `Vez do Jogador ${currentPlayer === "X" ? player1Name : player2Name}`;
+            }
+        }
+
+        function checkWinner() {
+            const winPatterns = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+
+            for (let pattern of winPatterns) {
+                const [a, b, c] = pattern;
+                if (gameBoard[a] && gameBoard[a] === gameBoard[b] && gameBoard[a] === gameBoard[c]) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateScoreboard() {
+            document.getElementById("scoreboard").innerText = `${player1Name} (X): ${player1Score} vs ${player2Name} (O): ${player2Score}`;
+        }
+
+        function restartGame() {
+            gameBoard = ["", "", "", "", "", "", "", "", ""];
+            gameOver = false;
+            currentPlayer = "X";
+            document.getElementById("message").innerText = `Vez do Jogador 1 (${player1Name})`;
+
+            for (let i = 0; i < 9; i++) {
+                document.getElementById("cell" + i).innerText = "";
+            }
+        }
+
+        // Canvas Animation
+        const canvas = document.getElementById('animationCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let x = 100, y = 100, radius = 20, dx = 2, dy = 2;
+
+        function animateCircle() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2, false);
+            ctx.fillStyle = 'blue';
+            ctx.fill();
+            ctx.closePath();
+
+            if (x + radius > canvas.width || x - radius < 0) {
+                dx = -dx;
+            }
+            if (y + radius > canvas.height || y - radius < 0) {
+                dy = -dy;
+            }
+
+            x += dx;
+            y += dy;
+
+            requestAnimationFrame(animateCircle);
+        }
+
+        animateCircle(); // Chama a função de animação
+    </script>
+</body>
+</html>
